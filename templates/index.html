@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASM 2 - Quản lý Đơn hàng & AI Phân loại (FastAPI Async + Scikit-learn Pipeline)</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <header class="topbar">
+        <h1>📦 ASM 2 — Hệ thống Quản lý Đơn hàng & AI Phân loại Tự động</h1>
+        <div class="auth-status">
+            <span id="user-badge">Chưa xác thực</span>
+            <button id="btn-open-auth" class="btn btn-primary btn-sm" onclick="openAuthModal('login')">Đăng nhập / API Key</button>
+            <button id="btn-logout" class="btn btn-danger btn-sm" style="display:none" onclick="logout()">Đăng xuất</button>
+        </div>
+    </header>
+
+    <main class="container">
+        <nav class="tabs">
+            <button class="tab-btn active" onclick="switchTab('orders', this)">1. Quản lý & Lọc Đơn hàng</button>
+            <button class="tab-btn" onclick="switchTab('stats', this)">2. Thống kê & Biểu đồ</button>
+            <button class="tab-btn" onclick="switchTab('ai', this)">3. AI Pipeline (Logistic Regression) & So sánh 3 Mô hình</button>
+        </nav>
+
+        <!-- TAB 1: MODULE 1 - QUẢN LÝ & LỌC ĐƠN HÀNG -->
+        <section id="tab-orders" class="tab-panel active">
+            <div class="card">
+                <h3 id="form-title">Thêm đơn hàng mới (Module 1 + AI Tự động)</h3>
+                <input type="hidden" id="edit-id">
+                <div class="grid-form">
+                    <div class="form-group">
+                        <label>Mã đơn hàng (order_id) *</label>
+                        <input type="text" id="order_id" placeholder="VD: DH099999">
+                    </div>
+                    <div class="form-group">
+                        <label>Tên khách hàng (customer_name) *</label>
+                        <input type="text" id="customer_name" placeholder="VD: Nguyễn Văn Hùng">
+                    </div>
+                    <div class="form-group">
+                        <label>Hạng khách hàng</label>
+                        <select id="customer_tier">
+                            <option value="Đồng">Đồng</option>
+                            <option value="Bạc">Bạc</option>
+                            <option value="Vàng">Vàng</option>
+                            <option value="Kim Cương">Kim Cương</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Sản phẩm (product) *</label>
+                        <input type="text" id="product" placeholder="VD: Máy tính xách tay Gaming RTX">
+                    </div>
+                    <div class="form-group span-2">
+                        <label>Mô tả sản phẩm & Ghi chú vận hành (product_description) *</label>
+                        <input type="text" id="product_description" placeholder="VD: Laptop nguyên seal dễ vỡ, khách doanh nghiệp cần giao hỏa tốc trong ngày...">
+                    </div>
+                    <div class="form-group">
+                        <label>Số lượng</label>
+                        <input type="number" id="quantity" value="2" min="1" oninput="syncTotal()">
+                    </div>
+                    <div class="form-group">
+                        <label>Đơn giá (VNĐ)</label>
+                        <input type="number" id="unit_price" value="18000000" min="0" step="10000" oninput="syncTotal()">
+                    </div>
+                    <div class="form-group">
+                        <label>Tổng tiền - total (VNĐ)</label>
+                        <input type="number" id="total" value="36000000" min="0" step="10000">
+                    </div>
+                    <div class="form-group">
+                        <label>Mức ưu tiên (priority)</label>
+                        <select id="priority">
+                            <option value="" selected>🤖 Tự động phân loại bằng AI (Auto)</option>
+                            <option value="High">High</option>
+                            <option value="Medium">Medium</option>
+                            <option value="Low">Low</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Trạng thái (status)</label>
+                        <select id="status">
+                            <option value="Chờ xử lý">Chờ xử lý</option>
+                            <option value="Đang đóng gói">Đang đóng gói</option>
+                            <option value="Đang vận chuyển">Đang vận chuyển</option>
+                            <option value="Đã giao hàng">Đã giao hàng</option>
+                            <option value="Đã hủy">Đã hủy</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="actions-row">
+                    <button class="btn btn-primary" onclick="saveOrder()">💾 Lưu đơn hàng</button>
+                    <button class="btn btn-warning" type="button" onclick="predictOnForm()">🤖 Xem trước Dự đoán AI</button>
+                    <button class="btn btn-secondary" id="btn-cancel" style="display:none" onclick="resetForm()">Hủy sửa</button>
+                </div>
+                <div id="form-ai-result" class="ai-box" style="display:none"></div>
+            </div>
+
+            <div class="card">
+                <h3>Bộ lọc đơn hàng theo điều kiện</h3>
+                <div class="grid-form">
+                    <div class="form-group">
+                        <label>Từ khóa (Mã đơn / KH / SP)</label>
+                        <input type="text" id="filter-keyword" placeholder="VD: DH000001, Laptop, Giang...">
+                    </div>
+                    <div class="form-group">
+                        <label>Mức ưu tiên (Priority)</label>
+                        <select id="filter-priority">
+                            <option value="">-- Tất cả --</option>
+                            <option value="High">High</option>
+                            <option value="Medium">Medium</option>
+                            <option value="Low">Low</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Trạng thái (Status)</label>
+                        <input type="text" id="filter-status" placeholder="VD: Chờ xử lý, Đang vận chuyển">
+                    </div>
+                    <div class="form-group">
+                        <label>Tổng tiền từ (VNĐ)</label>
+                        <input type="number" id="filter-min" min="0" placeholder="0">
+                    </div>
+                    <div class="form-group">
+                        <label>Tổng tiền đến (VNĐ)</label>
+                        <input type="number" id="filter-max" min="0" placeholder="100000000">
+                    </div>
+                    <div class="form-group">
+                        <label>Từ ngày</label>
+                        <input type="date" id="filter-from">
+                    </div>
+                    <div class="form-group">
+                        <label>Đến ngày</label>
+                        <input type="date" id="filter-to">
+                    </div>
+                </div>
+                <div class="actions-row">
+                    <button class="btn btn-primary" onclick="currentPage=1; filterOrders()">🔍 Lọc đơn hàng</button>
+                    <button class="btn btn-secondary" onclick="resetFilters()">Tải lại mặc định</button>
+                </div>
+            </div>
+
+            <div class="card" style="overflow-x:auto">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px">
+                    <strong>Danh sách đơn hàng</strong>
+                    <div style="display:flex; gap:8px; align-items:center">
+                        <button class="btn btn-outline btn-sm" onclick="changePage(-1)">◀ Trang trước</button>
+                        <span id="page-indicator" style="font-size:0.85rem; font-weight:600">Trang 1</span>
+                        <button class="btn btn-outline btn-sm" onclick="changePage(1)">Trang sau ▶</button>
+                    </div>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Mã đơn</th>
+                            <th>Khách hàng</th>
+                            <th>Sản phẩm</th>
+                            <th>Mô tả sản phẩm & Ghi chú</th>
+                            <th>Ngày đặt</th>
+                            <th>Tổng tiền (VNĐ)</th>
+                            <th>Priority</th>
+                            <th>Trạng thái</th>
+                            <th>Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="orders-table-body"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- TAB 2: THỐNG KÊ & BIỂU ĐỒ -->
+        <section id="tab-stats" class="tab-panel">
+            <div class="kpi-grid">
+                <div class="kpi-card"><div class="kpi-label">Tổng số đơn hàng</div><div class="kpi-value" id="kpi-total">-</div></div>
+                <div class="kpi-card"><div class="kpi-label">Tổng doanh thu (VNĐ)</div><div class="kpi-value" id="kpi-revenue">-</div></div>
+                <div class="kpi-card"><div class="kpi-label">Giá trị TB / đơn (VNĐ)</div><div class="kpi-value" id="kpi-avg">-</div></div>
+                <div class="kpi-card"><div class="kpi-label">Đơn High Priority</div><div class="kpi-value" id="kpi-high" style="color:#dc2626">-</div></div>
+            </div>
+            <div class="charts-grid">
+                <div class="card"><h3>Phân bố theo Mức độ ưu tiên (Priority)</h3><canvas id="chart-priority"></canvas></div>
+                <div class="card"><h3>Phân bố theo Trạng thái đơn hàng</h3><canvas id="chart-status"></canvas></div>
+                <div class="card" style="grid-column: 1 / -1"><h3>Biểu đồ Doanh thu theo tháng - SQL GROUP BY (VNĐ)</h3><canvas id="chart-monthly" height="85"></canvas></div>
+            </div>
+        </section>
+
+        <!-- TAB 3: MODULE 2 - AI LOGISTIC REGRESSION PIPELINE & SO SÁNH 3 MÔ HÌNH -->
+        <section id="tab-ai" class="tab-panel">
+            <!-- PHẦN 1: TIỀN XỬ LÝ & MÔ HÌNH ĐÃ CHỌN (LOGISTIC REGRESSION PIPELINE) -->
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px">
+                    <div>
+                        <h2 style="margin-bottom:4px">📈 Mô hình chính đã chọn: Logistic Regression (Scikit-learn Pipeline)</h2>
+                        <div style="color:var(--muted); font-size:0.9rem">
+                            Tiền xử lý văn bản tiếng Việt <code>product_description</code> bằng <strong>TfidfVectorizer</strong> (lọc stop-words tiếng Việt) kết hợp chuẩn hóa đặc trưng đơn hàng và nạp sẵn trên <strong>RAM Cache</strong> từ <code>.pkl</code>.
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" onclick="retrainModel()">🔄 Huấn luyện lại (Admin / API Key)</button>
+                </div>
+
+                <div id="lr-main-specs" style="margin-top:16px">Vui lòng đăng nhập hoặc xác thực X-API-Key để xem thông số mô hình.</div>
+            </div>
+
+            <!-- PHẦN 2: SO SÁNH TRỰC QUAN CẢ 3 THUẬT TOÁN -->
+            <div class="card">
+                <h3>📊 So sánh trực quan thông số của cả 3 thuật toán (Module 2)</h3>
+                <p style="color:var(--muted); margin-top:0; font-size:0.9rem">
+                    Cả 3 mô hình (<strong>Logistic Regression</strong>, <strong>Random Forest Classifier</strong>, <strong>Decision Tree</strong>) đều được đóng gói trong <code>sklearn.pipeline.Pipeline</code> với <code>TfidfVectorizer</code> trên cùng tập Train/Test.
+                </p>
+                <div id="comparison-table-wrap" style="overflow-x:auto; margin-bottom:20px"></div>
+                <div class="charts-grid">
+                    <div class="card" style="margin-bottom:0">
+                        <h3>So sánh Accuracy, Precision, Recall & F1 (%)</h3>
+                        <canvas id="chart-compare-metrics"></canvas>
+                    </div>
+                    <div class="card" style="margin-bottom:0">
+                        <h3>So sánh Thời gian huấn luyện (ms)</h3>
+                        <canvas id="chart-compare-time"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PHẦN 3: DEMO DỰ ĐOÁN & ĐỐI CHIẾU TRỰC TIẾP -->
+            <div class="card">
+                <h3>🧪 Demo Dự đoán Priority (RAM Cache), Gợi ý xử lý & Đối chiếu 3 mô hình</h3>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px">
+                    <button class="btn btn-outline btn-sm" onclick="fillPreset('high')">Mẫu thử High (Giao hỏa tốc trong ngày)</button>
+                    <button class="btn btn-outline btn-sm" onclick="fillPreset('medium')">Mẫu thử Medium (Giao giờ hành chính tiêu chuẩn)</button>
+                    <button class="btn btn-outline btn-sm" onclick="fillPreset('low')">Mẫu thử Low (Không gấp - Gom đơn tiết kiệm)</button>
+                </div>
+                <div class="grid-form">
+                    <div class="form-group">
+                        <label>Tên sản phẩm (product)</label>
+                        <input type="text" id="ai-product" value="Máy tính xách tay ASUS ROG Strix">
+                    </div>
+                    <div class="form-group span-2">
+                        <label>Mô tả sản phẩm & Ghi chú vận hành (product_description - đưa vào TfidfVectorizer)</label>
+                        <input type="text" id="ai-desc" value="Máy tính xách tay Core i9 RTX 4070 nguyên seal dễ vỡ — Khách doanh nghiệp cần giao hỏa tốc trong ngày để kịp sự kiện, xuất hóa đơn VAT ngay.">
+                    </div>
+                    <div class="form-group">
+                        <label>Hạng khách hàng</label>
+                        <select id="ai-tier">
+                            <option value="Kim Cương" selected>Kim Cương</option>
+                            <option value="Vàng">Vàng</option>
+                            <option value="Bạc">Bạc</option>
+                            <option value="Đồng">Đồng</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Số lượng</label>
+                        <input type="number" id="ai-qty" value="2" min="1">
+                    </div>
+                    <div class="form-group">
+                        <label>Đơn giá (VNĐ)</label>
+                        <input type="number" id="ai-price" value="32000000" min="0">
+                    </div>
+                    <div class="form-group">
+                        <label>Tổng tiền (VNĐ)</label>
+                        <input type="number" id="ai-total" value="64000000" min="0">
+                    </div>
+                </div>
+                <div class="actions-row">
+                    <button class="btn btn-success" onclick="runStandalonePredict()">✨ Chạy Dự đoán & So sánh 3 mô hình</button>
+                </div>
+                <div id="ai-predict-box" class="ai-box" style="display:none"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- AUTH MODAL (KHÔNG HARDCODE SECRET / PASSWORD TRONG MÃ NGUỒN HTML) -->
+    <div id="auth-modal" class="modal-backdrop">
+        <div class="modal">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px">
+                <h3 id="auth-modal-title" style="margin:0">Đăng nhập</h3>
+                <button class="btn btn-secondary btn-sm" onclick="closeAuthModal()">✕</button>
+            </div>
+            <div style="display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap">
+                <button class="btn btn-sm btn-primary" onclick="setAuthMode('login')">Đăng nhập</button>
+                <button class="btn btn-sm btn-success" onclick="setAuthMode('apikey')">X-API-Key</button>
+                <button class="btn btn-sm btn-secondary" onclick="setAuthMode('register')">Đăng ký</button>
+                <button class="btn btn-sm btn-warning" onclick="setAuthMode('forgot')">Quên mật khẩu</button>
+            </div>
+
+            <div id="auth-login-box">
+                <div class="form-group" style="margin-bottom:10px">
+                    <label>Email</label>
+                    <input type="email" id="login-email" placeholder="Nhập email tài khoản..." autocomplete="username">
+                </div>
+                <div class="form-group" style="margin-bottom:14px">
+                    <label>Mật khẩu</label>
+                    <input type="password" id="login-password" placeholder="Nhập mật khẩu..." autocomplete="current-password">
+                </div>
+                <button class="btn btn-primary" style="width:100%" onclick="doLogin()">Đăng nhập</button>
+            </div>
+
+            <div id="auth-register-box" style="display:none">
+                <div class="form-group" style="margin-bottom:10px">
+                    <label>Email đăng ký</label>
+                    <input type="email" id="reg-email" placeholder="user@example.com">
+                </div>
+                <div class="form-group" style="margin-bottom:14px">
+                    <label>Mật khẩu (&gt;= 6 ký tự)</label>
+                    <input type="password" id="reg-password" placeholder="Tối thiểu 6 ký tự">
+                </div>
+                <button class="btn btn-success" style="width:100%" onclick="doRegister()">Tạo tài khoản</button>
+            </div>
+
+            <div id="auth-forgot-box" style="display:none">
+                <div class="form-group" style="margin-bottom:10px">
+                    <label>Email tài khoản</label>
+                    <input type="email" id="forgot-email" placeholder="user@example.com">
+                </div>
+                <button class="btn btn-warning" style="width:100%; margin-bottom:12px" onclick="doForgotPassword()">Gửi yêu cầu khôi phục</button>
+                <div id="forgot-token-hint" class="ai-box" style="display:none; margin-bottom:12px"></div>
+                <div class="form-group" style="margin-bottom:10px">
+                    <label>Mã khôi phục (Reset Token từ kênh thông báo / server log)</label>
+                    <input type="text" id="reset-token" placeholder="Nhập mã khôi phục...">
+                </div>
+                <div class="form-group" style="margin-bottom:14px">
+                    <label>Mật khẩu mới</label>
+                    <input type="password" id="reset-new-password" placeholder="Nhập mật khẩu mới">
+                </div>
+                <button class="btn btn-primary" style="width:100%" onclick="doResetPassword()">Đổi mật khẩu</button>
+            </div>
+
+            <div id="auth-apikey-box" style="display:none">
+                <div class="form-group" style="margin-bottom:14px">
+                    <label>Header <code>X-API-Key</code> (theo cấu hình biến môi trường <code>API_KEY</code>)</label>
+                    <input type="password" id="api-key-input" placeholder="Nhập X-API-Key của hệ thống...">
+                </div>
+                <button class="btn btn-success" style="width:100%" onclick="doApiKeyAuth()">Xác thực bằng API Key</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = "/api/v1";
+        let charts = {};
+        let currentPage = 1;
+        let activeTab = "orders";
+        const PAGE_LIMIT = 20;
+        const ordersCache = new Map();
+
+        // Chống lỗ hổng Stored XSS: Escape toàn bộ dữ liệu động trước khi đưa vào innerHTML
+        function escapeHtml(val) {
+            return String(val ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function fmtVND(val) {
+            return Number(val || 0).toLocaleString("vi-VN") + " ₫";
+        }
+
+        function getToken() {
+            return localStorage.getItem("asm2_token");
+        }
+
+        function getApiKey() {
+            return localStorage.getItem("asm2_api_key");
+        }
+
+        function hasAuth() {
+            return Boolean(getApiKey() || getToken());
+        }
+
+        function authHeaders(extra = {}) {
+            const apiKey = getApiKey();
+            if (apiKey) {
+                return { ...extra, "X-API-Key": apiKey };
+            }
+            const token = getToken();
+            return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
+        }
+
+        async function refreshAuthUI() {
+            const badge = document.getElementById("user-badge");
+            const btnAuth = document.getElementById("btn-open-auth");
+            const btnLogout = document.getElementById("btn-logout");
+            if (!hasAuth()) {
+                badge.textContent = "Chưa xác thực";
+                btnAuth.style.display = "inline-block";
+                btnLogout.style.display = "none";
+                return false;
+            }
+            const res = await fetch(`${API_BASE}/auth/me`, { headers: authHeaders() });
+            if (res.ok) {
+                const u = await res.json();
+                const modeLabel = getApiKey() ? "🔑 API Key" : "👤 JWT";
+                badge.textContent = `${modeLabel}: ${u.email} (${u.role})`;
+                btnAuth.style.display = "none";
+                btnLogout.style.display = "inline-block";
+                return true;
+            } else {
+                localStorage.removeItem("asm2_token");
+                localStorage.removeItem("asm2_api_key");
+                badge.textContent = "Chưa xác thực";
+                btnAuth.style.display = "inline-block";
+                btnLogout.style.display = "none";
+                return false;
+            }
+        }
+
+        async function reloadActiveTabData() {
+            if (activeTab === "orders") await filterOrders();
+            if (activeTab === "stats") await loadStats();
+            if (activeTab === "ai") await loadAIMetrics();
+        }
+
+        function openAuthModal(mode = "login") {
+            document.getElementById("auth-modal").classList.add("open");
+            setAuthMode(mode);
+        }
+
+        function closeAuthModal() {
+            document.getElementById("auth-modal").classList.remove("open");
+        }
+
+        function setAuthMode(mode) {
+            document.getElementById("auth-login-box").style.display = mode === "login" ? "block" : "none";
+            document.getElementById("auth-register-box").style.display = mode === "register" ? "block" : "none";
+            document.getElementById("auth-forgot-box").style.display = mode === "forgot" ? "block" : "none";
+            document.getElementById("auth-apikey-box").style.display = mode === "apikey" ? "block" : "none";
+            const titles = {
+                login: "Đăng nhập (JWT)",
+                apikey: "Xác thực bằng X-API-Key",
+                register: "Đăng ký tài khoản",
+                forgot: "Khôi phục mật khẩu an toàn",
+            };
+            document.getElementById("auth-modal-title").textContent = titles[mode];
+        }
+
+        async function doApiKeyAuth() {
+            const key = document.getElementById("api-key-input").value.trim();
+            if (!key) return alert("Vui lòng nhập API Key");
+            const res = await fetch(`${API_BASE}/auth/me`, {
+                headers: { "X-API-Key": key },
+            });
+            const data = await res.json();
+            if (!res.ok) return alert(data.detail || "API Key không hợp lệ");
+            localStorage.removeItem("asm2_token");
+            localStorage.setItem("asm2_api_key", key);
+            document.getElementById("api-key-input").value = "";
+            closeAuthModal();
+            await refreshAuthUI();
+            await reloadActiveTabData();
+        }
+
+        async function doLogin() {
+            const email = document.getElementById("login-email").value.trim();
+            const password = document.getElementById("login-password").value;
+            const res = await fetch(`${API_BASE}/auth/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body: new URLSearchParams({ username: email, password }),
+            });
+            const data = await res.json();
+            if (!res.ok) return alert(data.detail || "Đăng nhập thất bại");
+            localStorage.removeItem("asm2_api_key");
+            localStorage.setItem("asm2_token", data.access_token);
+            document.getElementById("login-password").value = "";
+            closeAuthModal();
+            await refreshAuthUI();
+            await reloadActiveTabData();
+        }
+
+        async function doRegister() {
+            const email = document.getElementById("reg-email").value.trim();
+            const password = document.getElementById("reg-password").value;
+            const res = await fetch(`${API_BASE}/auth/register`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email, password }),
+            });
+            const data = await res.json();
+            if (!res.ok) return alert(data.detail || "Đăng ký thất bại");
+            alert("Đăng ký thành công! Mời bạn đăng nhập.");
+            document.getElementById("login-email").value = email;
+            document.getElementById("reg-password").value = "";
+            setAuthMode("login");
+        }
+
+        async function doForgotPassword() {
+            const email = document.getElementById("forgot-email").value.trim();
+            if (!email) return alert("Vui lòng nhập email");
+            const res = await fetch(`${API_BASE}/auth/forgot-password`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email }),
+            });
+            const data = await res.json();
+            if (!res.ok) return alert(data.detail || "Yêu cầu không hợp lệ");
+            const hint = document.getElementById("forgot-token-hint");
+            hint.style.display = "block";
+            hint.textContent = data.message;
+        }
+
+        async function doResetPassword() {
+            const email = document.getElementById("forgot-email").value.trim();
+            const reset_token = document.getElementById("reset-token").value.trim();
+            const new_password = document.getElementById("reset-new-password").value;
+            const res = await fetch(`${API_BASE}/auth/reset-password`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email, reset_token, new_password }),
+            });
+            const data = await res.json();
+            if (!res.ok) return alert(data.detail || "Đặt lại mật khẩu thất bại");
+            alert(data.message);
+            setAuthMode("login");
+        }
+
+        function logout() {
+            localStorage.removeItem("asm2_token");
+            localStorage.removeItem("asm2_api_key");
+            refreshAuthUI();
+            reloadActiveTabData();
+        }
+
+        function switchTab(name, btn) {
+            activeTab = name;
+            document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+            document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+            document.getElementById(`tab-${name}`).classList.add("active");
+            btn.classList.add("active");
+            if (name === "orders") filterOrders();
+            if (name === "stats") loadStats();
+            if (name === "ai") loadAIMetrics();
+        }
+
+        function syncTotal() {
+            const q = Number(document.getElementById("quantity").value || 1);
+            const p = Number(document.getElementById("unit_price").value || 0);
+            document.getElementById("total").value = Math.round(q * p);
+        }
+
+        function changePage(delta) {
+            if (currentPage + delta < 1) return;
+            currentPage += delta;
+            filterOrders();
+        }
+
+        async function filterOrders() {
+            document.getElementById("page-indicator").textContent = `Trang ${currentPage}`;
+            const tbody = document.getElementById("orders-table-body");
+            if (!hasAuth()) {
+                tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:18px">🔒 Dữ liệu đơn hàng được bảo vệ. Vui lòng <a href="javascript:void(0)" onclick="openAuthModal('apikey')"><strong>nhập X-API-Key</strong></a> hoặc <a href="javascript:void(0)" onclick="openAuthModal('login')"><strong>đăng nhập JWT</strong></a> để truy cập.</td></tr>`;
+                return;
+            }
+
+            const params = new URLSearchParams({ page: String(currentPage), limit: String(PAGE_LIMIT) });
+            const kw = document.getElementById("filter-keyword").value.trim();
+            const prio = document.getElementById("filter-priority").value;
+            const st = document.getElementById("filter-status").value.trim();
+            const minT = document.getElementById("filter-min").value;
+            const maxT = document.getElementById("filter-max").value;
+            const fromD = document.getElementById("filter-from").value;
+            const toD = document.getElementById("filter-to").value;
+
+            if (kw) params.set("keyword", kw);
+            if (prio) params.set("priority", prio);
+            if (st) params.set("status_val", st);
+            if (minT) params.set("min_total", minT);
+            if (maxT) params.set("max_total", maxT);
+            if (fromD) params.set("from_date", fromD);
+            if (toD) params.set("to_date", toD);
+
+            const res = await fetch(`${API_BASE}/orders/search?${params.toString()}`, {
+                headers: authHeaders(),
+            });
+            if (res.status === 401) {
+                openAuthModal("login");
+                return;
+            }
+            renderOrdersTable(await res.json());
+        }
+
+        function resetFilters() {
+            ["filter-keyword", "filter-priority", "filter-status", "filter-min", "filter-max", "filter-from", "filter-to"]
+                .forEach(id => document.getElementById(id).value = "");
+            currentPage = 1;
+            filterOrders();
+        }
+
+        function renderOrdersTable(orders) {
+            const tbody = document.getElementById("orders-table-body");
+            ordersCache.clear();
+            if (!Array.isArray(orders) || orders.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" style="text-align:center">Không có đơn hàng phù hợp</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = orders.map(o => {
+                const pk = Number(o.id);
+                ordersCache.set(pk, o);
+                const dt = o.order_date ? escapeHtml(String(o.order_date).slice(0, 10)) : "-";
+                const safePrio = ["High", "Medium", "Low"].includes(o.priority) ? o.priority : "Medium";
+                const safeDesc = escapeHtml(o.product_description || "");
+                return `
+                    <tr>
+                        <td><strong>${escapeHtml(o.order_id)}</strong></td>
+                        <td>${escapeHtml(o.customer_name)}</td>
+                        <td>${escapeHtml(o.product)}</td>
+                        <td><div class="desc-trunc" title="${safeDesc}">${safeDesc}</div></td>
+                        <td>${dt}</td>
+                        <td><strong>${escapeHtml(fmtVND(o.total))}</strong></td>
+                        <td><span class="badge badge-${safePrio}">${safePrio}</span></td>
+                        <td>${escapeHtml(o.status)}</td>
+                        <td style="white-space:nowrap">
+                            <button class="btn btn-secondary btn-sm" onclick="editOrderById(${pk})">Sửa</button>
+                            <button class="btn btn-danger btn-sm" onclick="deleteOrder(${pk})">Xóa</button>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        function editOrderById(pk) {
+            const o = ordersCache.get(Number(pk));
+            if (!o) return;
+            document.getElementById("edit-id").value = o.id;
+            document.getElementById("order_id").value = o.order_id;
+            document.getElementById("customer_name").value = o.customer_name;
+            document.getElementById("customer_tier").value = o.customer_tier || "Đồng";
+            document.getElementById("product").value = o.product;
+            document.getElementById("product_description").value = o.product_description;
+            document.getElementById("quantity").value = o.quantity;
+            document.getElementById("unit_price").value = o.unit_price;
+            document.getElementById("total").value = o.total;
+            document.getElementById("priority").value = o.priority;
+            document.getElementById("status").value = o.status;
+            document.getElementById("form-title").textContent = `Cập nhật đơn hàng #${o.order_id}`;
+            document.getElementById("btn-cancel").style.display = "inline-block";
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function resetForm() {
+            document.getElementById("edit-id").value = "";
+            document.getElementById("order_id").value = "";
+            document.getElementById("customer_name").value = "";
+            document.getElementById("customer_tier").value = "Đồng";
+            document.getElementById("product").value = "";
+            document.getElementById("product_description").value = "";
+            document.getElementById("quantity").value = 2;
+            document.getElementById("unit_price").value = 18000000;
+            document.getElementById("total").value = 36000000;
+            document.getElementById("priority").value = "";
+            document.getElementById("status").value = "Chờ xử lý";
+            document.getElementById("form-title").textContent = "Thêm đơn hàng mới (Module 1 + AI Tự động)";
+            document.getElementById("btn-cancel").style.display = "none";
+            document.getElementById("form-ai-result").style.display = "none";
+        }
+
+        async function saveOrder() {
+            if (!hasAuth()) return openAuthModal("login");
+            const editId = document.getElementById("edit-id").value;
+            const prioVal = document.getElementById("priority").value;
+            const payload = {
+                order_id: document.getElementById("order_id").value.trim(),
+                customer_name: document.getElementById("customer_name").value.trim(),
+                customer_tier: document.getElementById("customer_tier").value,
+                product: document.getElementById("product").value.trim(),
+                product_description: document.getElementById("product_description").value.trim(),
+                quantity: Number(document.getElementById("quantity").value || 1),
+                unit_price: Number(document.getElementById("unit_price").value || 0),
+                total: Number(document.getElementById("total").value || 0),
+                priority: prioVal ? prioVal : null,
+                status: document.getElementById("status").value,
+            };
+            const url = editId ? `${API_BASE}/orders/${editId}` : `${API_BASE}/orders`;
+            const res = await fetch(url, {
+                method: editId ? "PUT" : "POST",
+                headers: authHeaders({ "Content-Type": "application/json" }),
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (!res.ok) return alert(typeof data.detail === "string" ? data.detail : "Lưu thất bại (kiểm tra thông tin nhập)");
+            resetForm();
+            filterOrders();
+        }
+
+        async function deleteOrder(id) {
+            if (!hasAuth()) return openAuthModal("login");
+            if (!confirm(`Xóa đơn hàng id=${id}?`)) return;
+            const res = await fetch(`${API_BASE}/orders/${id}`, {
+                method: "DELETE",
+                headers: authHeaders(),
+            });
+            if (!res.ok) return alert("Xóa thất bại");
+            filterOrders();
+        }
+
+        async function predictOnForm() {
+            if (!hasAuth()) return openAuthModal("login");
+            const payload = {
+                product: document.getElementById("product").value.trim() || "Laptop",
+                product_description: document.getElementById("product_description").value.trim() || "Sản phẩm chính hãng nguyên seal, giao tiêu chuẩn giờ hành chính",
+                customer_tier: document.getElementById("customer_tier").value,
+                quantity: Number(document.getElementById("quantity").value || 1),
+                unit_price: Number(document.getElementById("unit_price").value || 0),
+                total: Number(document.getElementById("total").value || 0),
+            };
+            const res = await fetch(`${API_BASE}/ai/predict`, {
+                method: "POST",
+                headers: authHeaders({ "Content-Type": "application/json" }),
+                body: JSON.stringify(payload),
+            });
+            if (res.status === 401) return openAuthModal("login");
+            const data = await res.json();
+            const safePrio = ["High", "Medium", "Low"].includes(data.predicted_priority) ? data.predicted_priority : "Medium";
+            document.getElementById("priority").value = safePrio;
+            const box = document.getElementById("form-ai-result");
+            box.style.display = "block";
+            box.innerHTML = `<strong>📈 Logistic Regression (RAM Cache) dự đoán: <span class="badge badge-${safePrio}">${safePrio}</span></strong> (Độ tin cậy: ${(Number(data.confidence || 0) * 100).toFixed(1)}%)<br>💡 <em>Gợi ý xử lý:</em> ${escapeHtml(data.suggestion)}`;
+        }
+
+        async function loadStats() {
+            if (!hasAuth()) {
+                openAuthModal("login");
+                return;
+            }
+            const res = await fetch(`${API_BASE}/orders/stats`, { headers: authHeaders() });
+            if (!res.ok) return;
+            const s = await res.json();
+            document.getElementById("kpi-total").textContent = s.total_orders.toLocaleString("vi-VN");
+            document.getElementById("kpi-revenue").textContent = fmtVND(s.total_revenue);
+            document.getElementById("kpi-avg").textContent = fmtVND(s.avg_order_value);
+            document.getElementById("kpi-high").textContent = s.high_priority_count.toLocaleString("vi-VN");
+
+            renderSimpleChart("chart-priority", "doughnut", Object.keys(s.by_priority), Object.values(s.by_priority), "Đơn theo Priority", ["#dc2626", "#f59e0b", "#16a34a"]);
+            renderSimpleChart("chart-status", "bar", Object.keys(s.by_status), Object.values(s.by_status), "Số lượng đơn", "#2563eb");
+            renderSimpleChart("chart-monthly", "line", s.monthly_revenue.map(x => x.month), s.monthly_revenue.map(x => x.revenue), "Doanh thu (VNĐ)", "#16a34a");
+        }
+
+        function renderSimpleChart(canvasId, type, labels, values, label, color) {
+            if (charts[canvasId]) charts[canvasId].destroy();
+            charts[canvasId] = new Chart(document.getElementById(canvasId), {
+                type,
+                data: {
+                    labels,
+                    datasets: [{
+                        label,
+                        data: values,
+                        backgroundColor: color,
+                        borderColor: Array.isArray(color) ? "#fff" : color,
+                        tension: 0.25,
+                    }],
+                },
+            });
+        }
+
+        async function loadAIMetrics() {
+            if (!hasAuth()) {
+                document.getElementById("lr-main-specs").innerHTML = "🔒 Vui lòng đăng nhập JWT hoặc nhập X-API-Key để truy cập thông số AI.";
+                return;
+            }
+            const res = await fetch(`${API_BASE}/ai/metrics`, { headers: authHeaders() });
+            if (!res.ok) return;
+            const m = await res.json();
+            renderAIDashboard(m);
+        }
+
+        async function retrainModel() {
+            if (!hasAuth()) return openAuthModal("login");
+            document.getElementById("lr-main-specs").innerHTML = "⏳ Đang huấn luyện lại Pipeline cả 3 mô hình và cập nhật RAM Cache...";
+            const res = await fetch(`${API_BASE}/ai/train`, { method: "POST", headers: authHeaders() });
+            const data = await res.json();
+            if (!res.ok) {
+                alert(data.detail || "Chỉ tài khoản Admin hoặc X-API-Key mới được phép huấn luyện lại mô hình");
+                await loadAIMetrics();
+                return;
+            }
+            renderAIDashboard(data);
+        }
+
+        function renderAIDashboard(data) {
+            const pre = data.preprocessing;
+            const lr = data.selected_model;
+            const models = data.models_comparison;
+
+            const hpPills = Object.entries(lr.hyperparameters)
+                .map(([k, v]) => `<span class="param-pill">${escapeHtml(k)} = ${escapeHtml(v)}</span>`)
+                .join("");
+
+            const tokenChips = pre.sample_tokens.map(t => `<span class="token-chip">${escapeHtml(t)}</span>`).join("");
+
+            const classRows = ["High", "Medium", "Low"].map(cls => {
+                const c = lr.per_class[cls];
+                return `<tr>
+                    <td><span class="badge badge-${cls}">${cls}</span></td>
+                    <td>${(c.precision * 100).toFixed(2)}%</td>
+                    <td>${(c.recall * 100).toFixed(2)}%</td>
+                    <td><strong>${(c.f1_score * 100).toFixed(2)}%</strong></td>
+                    <td>${c.support.toLocaleString("vi-VN")}</td>
+                </tr>`;
+            }).join("");
+
+            const cmLabels = lr.confusion_matrix.labels;
+            const maxCell = Math.max(...lr.confusion_matrix.matrix.flat(), 1);
+            const cmRows = lr.confusion_matrix.matrix.map((row, i) => {
+                const cells = row.map((val, j) => {
+                    const alpha = (0.08 + 0.55 * (val / maxCell)).toFixed(2);
+                    const bg = i === j ? `rgba(37, 99, 235, ${alpha})` : `rgba(220, 38, 38, ${(val / maxCell * 0.35).toFixed(2)})`;
+                    return `<td style="background:${bg}; font-weight:${i === j ? '700' : '400'}">${Number(val)}</td>`;
+                }).join("");
+                return `<tr><th>Thực tế: ${escapeHtml(cmLabels[i])}</th>${cells}</tr>`;
+            }).join("");
+
+            const maxImp = Math.max(...lr.top_features.map(f => f.importance), 0.001);
+            const featBars = lr.top_features.slice(0, 10).map(f => {
+                const safeFeat = escapeHtml(f.feature);
+                return `
+                <div class="feat-bar-row">
+                    <div class="feat-name" title="${safeFeat}">${safeFeat}</div>
+                    <div class="feat-track"><div class="feat-fill" style="width:${(f.importance / maxImp * 100).toFixed(1)}%"></div></div>
+                    <div style="width:52px; text-align:right; font-weight:600">${(f.importance * 100).toFixed(1)}%</div>
+                </div>
+            `;
+            }).join("");
+
+            const textOnlyPct = pre.text_only_accuracy ? `${(pre.text_only_accuracy * 100).toFixed(2)}%` : "-";
+
+            document.getElementById("lr-main-specs").innerHTML = `
+                <div class="kpi-grid">
+                    <div class="kpi-card"><div class="kpi-label">Accuracy Pipeline tổng hợp</div><div class="kpi-value">${(lr.accuracy * 100).toFixed(2)}%</div></div>
+                    <div class="kpi-card"><div class="kpi-label">Accuracy riêng TF-IDF văn bản</div><div class="kpi-value">${textOnlyPct}</div></div>
+                    <div class="kpi-card"><div class="kpi-label">F1-Score (Macro)</div><div class="kpi-value">${(lr.f1_macro * 100).toFixed(2)}%</div></div>
+                    <div class="kpi-card"><div class="kpi-label">Tập dữ liệu (Train / Test)</div><div class="kpi-value" style="font-size:1.25rem">${pre.train_samples.toLocaleString()} / ${pre.test_samples.toLocaleString()}</div></div>
+                </div>
+
+                <div style="margin-bottom:14px">
+                    <strong>Siêu tham số huấn luyện (Logistic Regression):</strong>
+                    <div class="param-list">${hpPills}</div>
+                </div>
+
+                <div style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:12px 14px; margin-bottom:18px; font-size:0.88rem">
+                    <strong>File mô hình &amp; RAM Cache:</strong> <code>${escapeHtml(data.model_artifact_path || "app/ml/models_bundle.pkl")}</code> (nạp sẵn trên RAM ngay khi khởi động <code>lifespan</code>, không đọc lại ổ cứng trên mỗi request)<br>
+                    <strong>Tiền xử lý văn bản tiếng Việt:</strong>
+                    <code>${escapeHtml(pre.vectorizer)}</code> trên cột <code>${escapeHtml(pre.text_column)}</code>
+                    (<code>vocab_size = ${Number(pre.vocab_size)}</code>, <code>ngram_range = ${escapeHtml(pre.tfidf_params.ngram_range)}</code>, lọc stop-words tiếng Việt, tổng chiều vector = <strong>${Number(pre.total_feature_dim)}</strong> chiều).
+                    <div style="margin-top:6px">Các cụm từ ngữ nghĩa TF-IDF tiêu biểu: ${tokenChips}</div>
+                </div>
+
+                <div class="two-col">
+                    <div>
+                        <h4>Chi tiết Precision / Recall / F1 từng lớp (Logistic Regression)</h4>
+                        <table>
+                            <thead><tr><th>Lớp Priority</th><th>Precision</th><th>Recall</th><th>F1-Score</th><th>Support</th></tr></thead>
+                            <tbody>${classRows}</tbody>
+                        </table>
+
+                        <h4 style="margin-top:18px">Ma trận nhầm lẫn (Confusion Matrix trên tập Test)</h4>
+                        <table class="cm-table">
+                            <thead><tr><th></th>${cmLabels.map(l => `<th>Dự đoán: ${escapeHtml(l)}</th>`).join("")}</tr></thead>
+                            <tbody>${cmRows}</tbody>
+                        </table>
+                    </div>
+                    <div>
+                        <h4>Top 10 đặc trưng có trọng số ảnh hưởng lớn nhất (|Coef|)</h4>
+                        ${featBars}
+                    </div>
+                </div>
+            `;
+
+            const compRows = models.map(m => {
+                const hpStr = Object.entries(m.hyperparameters).map(([k, v]) => `${k}=${v}`).join(", ");
+                return `
+                    <tr class="${m.is_selected ? 'selected-model-row' : ''}">
+                        <td>
+                            ${escapeHtml(m.model_name)}
+                            ${m.is_selected ? '<span class="badge badge-selected">⭐ Mô hình đã chọn</span>' : ''}
+                        </td>
+                        <td><strong>${(m.accuracy * 100).toFixed(2)}%</strong></td>
+                        <td>${(m.precision_macro * 100).toFixed(2)}%</td>
+                        <td>${(m.recall_macro * 100).toFixed(2)}%</td>
+                        <td><strong>${(m.f1_macro * 100).toFixed(2)}%</strong></td>
+                        <td>${(m.f1_weighted * 100).toFixed(2)}%</td>
+                        <td>${m.train_time_ms.toLocaleString()} ms</td>
+                        <td style="font-size:0.8rem; color:var(--muted)"><code>${escapeHtml(hpStr)}</code></td>
+                    </tr>
+                `;
+            }).join("");
+
+            document.getElementById("comparison-table-wrap").innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Thuật toán (Module 2 - Pipeline)</th>
+                            <th>Accuracy</th>
+                            <th>Precision (Macro)</th>
+                            <th>Recall (Macro)</th>
+                            <th>F1-Macro</th>
+                            <th>F1-Weighted</th>
+                            <th>Thời gian Train</th>
+                            <th>Tham số cấu hình</th>
+                        </tr>
+                    </thead>
+                    <tbody>${compRows}</tbody>
+                </table>
+            `;
+
+            const labels = models.map(m => m.is_selected ? `⭐ ${m.model_name}` : m.model_name);
+            if (charts["chart-compare-metrics"]) charts["chart-compare-metrics"].destroy();
+            charts["chart-compare-metrics"] = new Chart(document.getElementById("chart-compare-metrics"), {
+                type: "bar",
+                data: {
+                    labels,
+                    datasets: [
+                        { label: "Accuracy (%)", data: models.map(m => +(m.accuracy * 100).toFixed(2)), backgroundColor: "#2563eb" },
+                        { label: "Precision (%)", data: models.map(m => +(m.precision_macro * 100).toFixed(2)), backgroundColor: "#0ea5e9" },
+                        { label: "Recall (%)", data: models.map(m => +(m.recall_macro * 100).toFixed(2)), backgroundColor: "#f59e0b" },
+                        { label: "F1-Macro (%)", data: models.map(m => +(m.f1_macro * 100).toFixed(2)), backgroundColor: "#16a34a" },
+                    ],
+                },
+                options: {
+                    scales: { y: { min: 0, max: 100 } },
+                },
+            });
+
+            if (charts["chart-compare-time"]) charts["chart-compare-time"].destroy();
+            charts["chart-compare-time"] = new Chart(document.getElementById("chart-compare-time"), {
+                type: "bar",
+                data: {
+                    labels,
+                    datasets: [{
+                        label: "Thời gian huấn luyện (ms)",
+                        data: models.map(m => m.train_time_ms),
+                        backgroundColor: ["#2563eb", "#64748b", "#94a3b8"],
+                    }],
+                },
+                options: { indexAxis: "y" },
+            });
+        }
+
+        function fillPreset(level) {
+            if (level === "high") {
+                document.getElementById("ai-product").value = "Máy tính xách tay ASUS ROG Strix";
+                document.getElementById("ai-desc").value = "Máy tính xách tay Core i9 RTX 4070 nguyên seal dễ vỡ — Khách doanh nghiệp cần giao hỏa tốc trong ngày để kịp sự kiện khai trương, xuất hóa đơn VAT ngay.";
+                document.getElementById("ai-tier").value = "Kim Cương";
+                document.getElementById("ai-qty").value = 2;
+                document.getElementById("ai-price").value = 32000000;
+                document.getElementById("ai-total").value = 64000000;
+            } else if (level === "medium") {
+                document.getElementById("ai-product").value = "Ghế công thái học Sihoo M57";
+                document.getElementById("ai-desc").value = "Ghế công thái học lưới thoáng khí kê tay 3D — Đóng gói hộp carton tiêu chuẩn kèm xốp nổ, giao trong giờ hành chính từ thứ hai đến thứ sáu.";
+                document.getElementById("ai-tier").value = "Bạc";
+                document.getElementById("ai-qty").value = 2;
+                document.getElementById("ai-price").value = 11000000;
+                document.getElementById("ai-total").value = 22000000;
+            } else {
+                document.getElementById("ai-product").value = "Máy in văn phòng Canon LBP 2900";
+                document.getElementById("ai-desc").value = "Máy in văn phòng laser trắng đen tiết kiệm mực — Đơn hàng không gấp, có thể gom chuyến giao tiết kiệm vào cuối tuần để tối ưu cước phí vận chuyển.";
+                document.getElementById("ai-tier").value = "Đồng";
+                document.getElementById("ai-qty").value = 1;
+                document.getElementById("ai-price").value = 4500000;
+                document.getElementById("ai-total").value = 4500000;
+            }
+        }
+
+        async function runStandalonePredict() {
+            if (!hasAuth()) return openAuthModal("login");
+            const payload = {
+                product: document.getElementById("ai-product").value.trim(),
+                product_description: document.getElementById("ai-desc").value.trim(),
+                customer_tier: document.getElementById("ai-tier").value,
+                quantity: Number(document.getElementById("ai-qty").value || 1),
+                unit_price: Number(document.getElementById("ai-price").value || 0),
+                total: Number(document.getElementById("ai-total").value || 0),
+            };
+            const res = await fetch(`${API_BASE}/ai/predict`, {
+                method: "POST",
+                headers: authHeaders({ "Content-Type": "application/json" }),
+                body: JSON.stringify(payload),
+            });
+            if (res.status === 401) return openAuthModal("login");
+            const d = await res.json();
+
+            const cmpRows = (d.all_models_predictions || []).map(p => {
+                const safeModelPrio = ["High", "Medium", "Low"].includes(p.predicted_priority) ? p.predicted_priority : "Medium";
+                const probStr = ["High", "Medium", "Low"]
+                    .map(k => `${k}: ${((p.probabilities[k] || 0) * 100).toFixed(1)}%`)
+                    .join(" · ");
+                return `<tr class="${p.is_selected ? 'selected-model-row' : ''}">
+                    <td>${escapeHtml(p.model_name)} ${p.is_selected ? '<span class="badge badge-selected">⭐ Chính</span>' : ''}</td>
+                    <td><span class="badge badge-${safeModelPrio}">${safeModelPrio}</span></td>
+                    <td><strong>${(p.confidence * 100).toFixed(1)}%</strong></td>
+                    <td style="font-size:0.84rem">${escapeHtml(probStr)}</td>
+                </tr>`;
+            }).join("");
+
+            const safeMainPrio = ["High", "Medium", "Low"].includes(d.predicted_priority) ? d.predicted_priority : "Medium";
+            const box = document.getElementById("ai-predict-box");
+            box.style.display = "block";
+            box.innerHTML = `
+                <div style="font-size:1.02rem; margin-bottom:8px">
+                    📈 <strong>Kết quả chính thức (Logistic Regression - RAM Cache=${d.loaded_from_cache ? "Yes" : "Init"}):
+                    <span class="badge badge-${safeMainPrio}">${safeMainPrio}</span></strong>
+                    — Độ tin cậy: <strong>${(d.confidence * 100).toFixed(1)}%</strong>
+                </div>
+                <div style="margin-bottom:12px">💡 <strong>Gợi ý xử lý:</strong> ${escapeHtml(d.suggestion)}</div>
+                <table style="background:#fff; border-radius:6px; overflow:hidden">
+                    <thead><tr><th>Mô hình (Pipeline)</th><th>Dự đoán</th><th>Độ tin cậy</th><th>Phân bố xác suất các lớp</th></tr></thead>
+                    <tbody>${cmpRows}</tbody>
+                </table>
+            `;
+        }
+
+        (async () => {
+            await refreshAuthUI();
+            await filterOrders();
+        })();
+    </script>
+</body>
+</html>

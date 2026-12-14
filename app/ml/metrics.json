@@ -1,0 +1,513 @@
+{
+  "selected_model_key": "logistic_regression",
+  "selected_model_name": "Logistic Regression",
+  "model_artifact_path": "app/ml/models_bundle.pkl",
+  "trained_at": "2026-12-14T00:45:03.590044+00:00",
+  "preprocessing": {
+    "vectorizer": "TfidfVectorizer (inside sklearn.pipeline.Pipeline)",
+    "text_column": "product_description",
+    "tfidf_params": {
+      "max_features": 450,
+      "ngram_range": "(1, 2)",
+      "min_df": 3,
+      "sublinear_tf": true,
+      "vietnamese_stop_words": 50
+    },
+    "vocab_size": 450,
+    "text_only_accuracy": 0.8825,
+    "pure_product_text_accuracy": 0.5235,
+    "leakage_audit_note": "Mô tả đầy đủ (gồm ghi chú vận hành) đạt 88.25%; mô tả sản phẩm thuần túy (đã tách ghi chú vận hành) đạt 52.35%. Khi dự đoán thực tế không có ghi chú vận hành, mô hình kết hợp thêm đặc trưng số (total, unit_price, quantity) và customer_tier.",
+    "sample_tokens": [
+      "biên bàn",
+      "bàn chữ",
+      "bàn giao",
+      "bàn gỗ",
+      "bàn làm",
+      "bàn văn",
+      "bạc titan",
+      "bảng ipad",
+      "bảo chính",
+      "bảo tận",
+      "bảo vip",
+      "bảo điện",
+      "asus",
+      "atlas",
+      "biên",
+      "bàn",
+      "bạc",
+      "bảng"
+    ],
+    "numeric_features": [
+      "total",
+      "quantity",
+      "unit_price",
+      "items_in_cart"
+    ],
+    "categorical_features": [
+      "customer_tier"
+    ],
+    "total_feature_dim": 458,
+    "total_samples": 20000,
+    "train_samples": 16000,
+    "test_samples": 4000,
+    "class_distribution": {
+      "High": 8537,
+      "Medium": 6792,
+      "Low": 4671
+    }
+  },
+  "selected_model": {
+    "model_key": "logistic_regression",
+    "model_name": "Logistic Regression",
+    "is_selected": true,
+    "hyperparameters": {
+      "solver": "lbfgs",
+      "max_iter": 1000,
+      "random_state": 42
+    },
+    "accuracy": 0.9758,
+    "precision_macro": 0.9749,
+    "recall_macro": 0.9739,
+    "f1_macro": 0.9744,
+    "f1_weighted": 0.9757,
+    "cv_f1_macro_mean": 0.9744,
+    "cv_f1_macro_std": 0.0029,
+    "train_time_ms": 12531.52,
+    "per_class": {
+      "High": {
+        "precision": 0.9843,
+        "recall": 0.9895,
+        "f1_score": 0.9869,
+        "support": 1708
+      },
+      "Medium": {
+        "precision": 0.9653,
+        "recall": 0.9632,
+        "f1_score": 0.9642,
+        "support": 1358
+      },
+      "Low": {
+        "precision": 0.9752,
+        "recall": 0.969,
+        "f1_score": 0.9721,
+        "support": 934
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "High",
+        "Medium",
+        "Low"
+      ],
+      "matrix": [
+        [
+          1690,
+          18,
+          0
+        ],
+        [
+          27,
+          1308,
+          23
+        ],
+        [
+          0,
+          29,
+          905
+        ]
+      ]
+    },
+    "top_features": [
+      {
+        "feature": "total",
+        "importance": 0.0615
+      },
+      {
+        "feature": "customer_tier_Kim Cương",
+        "importance": 0.0253
+      },
+      {
+        "feature": "customer_tier_Đồng",
+        "importance": 0.0136
+      },
+      {
+        "feature": "quantity",
+        "importance": 0.0105
+      },
+      {
+        "feature": "customer_tier_Vàng",
+        "importance": 0.0101
+      },
+      {
+        "feature": "tfidf:ghép",
+        "importance": 0.0091
+      },
+      {
+        "feature": "tfidf:tiết kiệm",
+        "importance": 0.009
+      },
+      {
+        "feature": "tfidf:tiết",
+        "importance": 0.009
+      },
+      {
+        "feature": "tfidf:kiệm",
+        "importance": 0.009
+      },
+      {
+        "feature": "tfidf:chưa",
+        "importance": 0.009
+      },
+      {
+        "feature": "tfidf:định",
+        "importance": 0.0084
+      },
+      {
+        "feature": "tfidf:chuyển tiết",
+        "importance": 0.0068
+      }
+    ]
+  },
+  "models_comparison": [
+    {
+      "model_key": "logistic_regression",
+      "model_name": "Logistic Regression",
+      "is_selected": true,
+      "hyperparameters": {
+        "solver": "lbfgs",
+        "max_iter": 1000,
+        "random_state": 42
+      },
+      "accuracy": 0.9758,
+      "precision_macro": 0.9749,
+      "recall_macro": 0.9739,
+      "f1_macro": 0.9744,
+      "f1_weighted": 0.9757,
+      "cv_f1_macro_mean": 0.9744,
+      "cv_f1_macro_std": 0.0029,
+      "train_time_ms": 12531.52,
+      "per_class": {
+        "High": {
+          "precision": 0.9843,
+          "recall": 0.9895,
+          "f1_score": 0.9869,
+          "support": 1708
+        },
+        "Medium": {
+          "precision": 0.9653,
+          "recall": 0.9632,
+          "f1_score": 0.9642,
+          "support": 1358
+        },
+        "Low": {
+          "precision": 0.9752,
+          "recall": 0.969,
+          "f1_score": 0.9721,
+          "support": 934
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "High",
+          "Medium",
+          "Low"
+        ],
+        "matrix": [
+          [
+            1690,
+            18,
+            0
+          ],
+          [
+            27,
+            1308,
+            23
+          ],
+          [
+            0,
+            29,
+            905
+          ]
+        ]
+      },
+      "top_features": [
+        {
+          "feature": "total",
+          "importance": 0.0615
+        },
+        {
+          "feature": "customer_tier_Kim Cương",
+          "importance": 0.0253
+        },
+        {
+          "feature": "customer_tier_Đồng",
+          "importance": 0.0136
+        },
+        {
+          "feature": "quantity",
+          "importance": 0.0105
+        },
+        {
+          "feature": "customer_tier_Vàng",
+          "importance": 0.0101
+        },
+        {
+          "feature": "tfidf:ghép",
+          "importance": 0.0091
+        },
+        {
+          "feature": "tfidf:tiết kiệm",
+          "importance": 0.009
+        },
+        {
+          "feature": "tfidf:tiết",
+          "importance": 0.009
+        },
+        {
+          "feature": "tfidf:kiệm",
+          "importance": 0.009
+        },
+        {
+          "feature": "tfidf:chưa",
+          "importance": 0.009
+        },
+        {
+          "feature": "tfidf:định",
+          "importance": 0.0084
+        },
+        {
+          "feature": "tfidf:chuyển tiết",
+          "importance": 0.0068
+        }
+      ]
+    },
+    {
+      "model_key": "random_forest",
+      "model_name": "Random Forest Classifier",
+      "is_selected": false,
+      "hyperparameters": {
+        "n_estimators": 60,
+        "max_depth": 11,
+        "max_features": "sqrt",
+        "min_samples_leaf": 5,
+        "criterion": "gini",
+        "random_state": 42
+      },
+      "accuracy": 0.9038,
+      "precision_macro": 0.907,
+      "recall_macro": 0.9,
+      "f1_macro": 0.9032,
+      "f1_weighted": 0.9039,
+      "cv_f1_macro_mean": 0.9015,
+      "cv_f1_macro_std": 0.0061,
+      "train_time_ms": 16901.28,
+      "per_class": {
+        "High": {
+          "precision": 0.9209,
+          "recall": 0.9274,
+          "f1_score": 0.9242,
+          "support": 1708
+        },
+        "Medium": {
+          "precision": 0.8592,
+          "recall": 0.8851,
+          "f1_score": 0.872,
+          "support": 1358
+        },
+        "Low": {
+          "precision": 0.941,
+          "recall": 0.8876,
+          "f1_score": 0.9135,
+          "support": 934
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "High",
+          "Medium",
+          "Low"
+        ],
+        "matrix": [
+          [
+            1584,
+            103,
+            21
+          ],
+          [
+            125,
+            1202,
+            31
+          ],
+          [
+            11,
+            94,
+            829
+          ]
+        ]
+      },
+      "top_features": [
+        {
+          "feature": "total",
+          "importance": 0.1006
+        },
+        {
+          "feature": "tfidf:tiết",
+          "importance": 0.0488
+        },
+        {
+          "feature": "unit_price",
+          "importance": 0.0417
+        },
+        {
+          "feature": "quantity",
+          "importance": 0.0351
+        },
+        {
+          "feature": "tfidf:định",
+          "importance": 0.0287
+        },
+        {
+          "feature": "tfidf:kiệm",
+          "importance": 0.0271
+        },
+        {
+          "feature": "tfidf:tiêu chuẩn",
+          "importance": 0.0254
+        },
+        {
+          "feature": "tfidf:gom",
+          "importance": 0.0211
+        },
+        {
+          "feature": "tfidf:kỹ",
+          "importance": 0.0206
+        },
+        {
+          "feature": "tfidf:tiết kiệm",
+          "importance": 0.0196
+        },
+        {
+          "feature": "tfidf:nhà",
+          "importance": 0.0186
+        },
+        {
+          "feature": "tfidf:trợ đổi",
+          "importance": 0.0177
+        }
+      ]
+    },
+    {
+      "model_key": "decision_tree",
+      "model_name": "Decision Tree",
+      "is_selected": false,
+      "hyperparameters": {
+        "criterion": "gini",
+        "max_depth": 10,
+        "min_samples_leaf": 5,
+        "random_state": 42
+      },
+      "accuracy": 0.957,
+      "precision_macro": 0.956,
+      "recall_macro": 0.9559,
+      "f1_macro": 0.9559,
+      "f1_weighted": 0.957,
+      "cv_f1_macro_mean": 0.9562,
+      "cv_f1_macro_std": 0.0031,
+      "train_time_ms": 17029.94,
+      "per_class": {
+        "High": {
+          "precision": 0.9697,
+          "recall": 0.9742,
+          "f1_score": 0.972,
+          "support": 1708
+        },
+        "Medium": {
+          "precision": 0.9399,
+          "recall": 0.933,
+          "f1_score": 0.9364,
+          "support": 1358
+        },
+        "Low": {
+          "precision": 0.9583,
+          "recall": 0.9604,
+          "f1_score": 0.9594,
+          "support": 934
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "High",
+          "Medium",
+          "Low"
+        ],
+        "matrix": [
+          [
+            1664,
+            44,
+            0
+          ],
+          [
+            52,
+            1267,
+            39
+          ],
+          [
+            0,
+            37,
+            897
+          ]
+        ]
+      },
+      "top_features": [
+        {
+          "feature": "total",
+          "importance": 0.6912
+        },
+        {
+          "feature": "tfidf:tiết",
+          "importance": 0.07
+        },
+        {
+          "feature": "tfidf:ghép",
+          "importance": 0.0526
+        },
+        {
+          "feature": "customer_tier_Kim Cương",
+          "importance": 0.0243
+        },
+        {
+          "feature": "tfidf:nhà",
+          "importance": 0.0233
+        },
+        {
+          "feature": "customer_tier_Đồng",
+          "importance": 0.0208
+        },
+        {
+          "feature": "tfidf:định",
+          "importance": 0.0167
+        },
+        {
+          "feature": "quantity",
+          "importance": 0.0122
+        },
+        {
+          "feature": "tfidf:kỹ",
+          "importance": 0.0091
+        },
+        {
+          "feature": "tfidf:giao nhanh",
+          "importance": 0.0075
+        },
+        {
+          "feature": "unit_price",
+          "importance": 0.0071
+        },
+        {
+          "feature": "tfidf:doanh nghiệp",
+          "importance": 0.0066
+        }
+      ]
+    }
+  ]
+}
